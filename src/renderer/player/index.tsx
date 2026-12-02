@@ -171,5 +171,20 @@ export default function Player() {
 
   useEffect(() => setMethods({ pause, resume, clearQueue, enqueue, seekForward, seekBackward, seekTo, jumpTo, skip, prev, destroy }), []);
 
+  useEffect(() => {
+    setInterval(() => {
+      if (!_state.current.current) return window.api.setActivity();
+
+      window.api.setActivity({
+        title: _state.current.current.title,
+        thumbnail: _state.current.current?.thumb,
+        start: Date.now() - _progress.current * 1000,
+        album: `Album - ${_state.current.current.album}`,
+        artist: `Artist/s - ${_state.current.current.artists.join(", ")}`,
+        end: Date.now() - _progress.current * 1000 + (_state.current.isPlaying ? _state.current.current!.duration * 1000 : 0),
+      });
+    }, 2500);
+  }, []);
+
   return <audio ref={audioRef} crossOrigin="anonymous" id="audio" />;
 }

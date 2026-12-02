@@ -2,6 +2,7 @@
 
 import eˉ from "electron";
 import { api } from "./server";
+import { rpcClient } from "./rpc";
 import { API } from "../shared/types";
 import * as local from "./helpers/local";
 import * as constants from "./constants";
@@ -50,6 +51,27 @@ export function registerHandles(win: eˉ.BrowserWindow) {
     openExternal: (_: eˉ.IpcMainInvokeEvent, ...args) => eˉ.shell.openExternal(...args),
     setFullscreenMode: (_: eˉ.IpcMainInvokeEvent, ...args) => Promise.resolve(win.setFullScreen(...args)),
     openFolderDialog: async () => (await eˉ.dialog.showOpenDialog({ properties: ["openDirectory"] })).filePaths?.[0] || null,
+
+    setActivity: (_: eˉ.IpcMainInvokeEvent, ...args) => {
+      if (args[0] === null) return rpcClient.clearActivity().catch(() => {});
+
+      return rpcClient
+        .setActivity({
+          pid: process.ppid,
+          activity: {
+            type: 2,
+            name: args[0]?.title || "MUZZiC",
+            state: args[0]?.album || "Nothing is being played right now",
+            ...(args[0] ? { timestamps: { start: args[0].start, end: args[0].end } } : {}),
+            assets: { large_text: args[0]?.artist || "contact@painfuego.xyz", large_image: args[0]?.thumbnail || "https://i.pinimg.com/originals/ce/7b/b3/ce7bb36866f38c1bf71352b6c32ecbb5.gif" },
+            buttons: [
+              { label: "𝅘𝅥𝅯  Get the app", url: "https://github.com/PAINFUEG0/MUZZIC/releases/latest" },
+              ...(args[0]?.title ? [{ label: "𝅘𝅥𝅯  Get the song", url: "https://youtube.com/results?search_query=" + encodeURIComponent(args[0].title + " by " + args[0].artist) }] : []),
+            ],
+          },
+        })
+        .catch(() => {});
+    },
   } satisfies {
     [K in keyof API]: (event: eˉ.IpcMainInvokeEvent, ...args: Parameters<API[K]>) => ReturnType<API[K]>;
   }).forEach(([K, V]) => eˉ.ipcMain.handle(K, V));

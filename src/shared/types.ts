@@ -68,4 +68,6 @@ export type API = {
   openFolderDialog: () => Promise<string | null>;
   setFullscreenMode: (fullscreen: boolean) => Promise<void>;
   usage: () => Promise<{ CPU: number; RAM: number; cpu: UsageComponents; mem: UsageComponents }>;
+
+  setActivity: (op?: { end: number; start: number; title: string; album: string; artist: string; thumbnail: string } | null) => Promise<boolean>;
 };
