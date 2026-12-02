@@ -5,6 +5,7 @@ type UsageComponents = { gpu: number; tab: number; browser: number; utility: num
 
 export type MessagePayload = Prettify<{ type: "MESSAGE"; data: string } | { type: "PROGRESS"; current: number; total: number; data: string }>;
 
+export type Source = "saavn";
 export type Track = BaseTrack & DirNode["files"][number];
 export type File = { path: string; name: string; id: string };
 export type Tree = { name: string; path: string; files: Track[]; dirs: Tree[] };
@@ -68,6 +69,8 @@ export type API = {
   openFolderDialog: () => Promise<string | null>;
   setFullscreenMode: (fullscreen: boolean) => Promise<void>;
   usage: () => Promise<{ CPU: number; RAM: number; cpu: UsageComponents; mem: UsageComponents }>;
+
+  search: (source: Source, query: string) => Promise<Track[]>;
 
   setActivity: (op?: { end: number; start: number; title: string; album: string; artist: string; thumbnail: string } | null) => Promise<boolean>;
 };

@@ -1,7 +1,5 @@
 /** @format */
 
-import axios from "axios";
-import { util, cipher } from "node-forge";
 import { playerMethods } from "../stores";
 import { Track } from "../../shared/types";
 import { MdDownloading } from "react-icons/md";
@@ -14,51 +12,9 @@ import { Track as TrackComponent } from "../components/utils/Track";
 import { TbSearch } from "react-icons/tb";
 import { IoWarning } from "react-icons/io5";
 
-const iv = util.createBuffer("00000000");
-const key = util.createBuffer("38346591");
-const baseAPI = "https://www.jiosaavn.com/api.php?api_version=4&_format=json&_marker=0&ctx=web6dot0";
-
-function createDownloadLink(encryptedMediaUrl: string) {
-  const decipher = cipher.createDecipher("DES-ECB", key);
-  decipher.start({ iv });
-  decipher.update(util.createBuffer(atob(encryptedMediaUrl)));
-  decipher.finish();
-
-  return decipher.output.getBytes().replace("_96", "_320");
-}
-
-async function fetchChunks(url: string) {
-  const perChunk = 30;
-  const maxCount = 300;
-  const { data } = await axios(url + "&n=" + maxCount);
-  const chunksCount = Math.ceil(Math.min(data.total, maxCount) / perChunk);
-  return await Promise.all(Array.from({ length: chunksCount }, (_, i) => axios(`${url}&n=${perChunk}&p=${i + 1}`).catch(() => ({ data: { results: [] } }))));
-}
-
-async function searchTracks(query: string) {
-  return (await fetchChunks(`${baseAPI}&__call=search.getResults&q=${query}`))
-    .flatMap((r) => r.data.results)
-    .map(
-      (track) =>
-        ({
-          channels: 2,
-          id: track.id,
-          codec: "aac",
-          layout: "stereo",
-          name: track.title,
-          title: track.title,
-          lyrics: "No lyrics found",
-          album: track.more_info.album,
-          duration: track.more_info.duration,
-          explicit: track.explicit_content !== "0",
-          path: createDownloadLink(track.more_info.encrypted_media_url),
-          resolution: { bitDepth: 0, bitrate: 320 * 1024, name: "SR", sampleFormat: "s16p", sampleRate: 44100 },
-          // prettier-ignore
-          artists: Array.from(new Set(Object.values(track.more_info.artistMap).flat().map((a: any) => a.name))),
-          thumb: track.image.replace("150x150", "500x500").replaceAll("50x50", "500x500").replaceAll("http://", "https://"),
-        }) satisfies Track,
-    );
-}
+const sources = {
+  saavn: { label: "JioSaavn", identifier: "saavn" },
+} as const;
 
 export const Online = memo(() => {
   const [methods] = playerMethods.use();
@@ -67,6 +23,7 @@ export const Online = memo(() => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Track[] | null>(null);
+  const [source, setSource] = useState<keyof typeof sources>("saavn");
 
   useBlurMask(scrollRef);
 
@@ -76,7 +33,7 @@ export const Online = memo(() => {
     const timer = setTimeout(async () => {
       setResults([]);
       setSearching(true);
-      setResults(await searchTracks(query).catch(() => []));
+      setResults(await window.api.search(sources[source].identifier, query).catch(() => []));
       setSearching(false);
     }, 250);
 
@@ -158,7 +115,7 @@ export const Online = memo(() => {
       {searching ? (
         <div
           ref={scrollRef}
-          children={[<LuLoaderCircle className="mr-2 animate-spin text-xl text-(--accent-color) transition-all" />, `Searching for "${query}" on JioSaavn`]}
+          children={[<LuLoaderCircle className="mr-2 animate-spin text-xl text-(--accent-color) transition-all" />, `Searching for "${query}" on ${sources[source].label}`]}
           className="flex h-full w-full flex-row items-center justify-center rounded-md border-2 border-(--border-color)/20 bg-(--hover-color)/5 px-5 font-sans italic"
         />
       ) : results ? (
@@ -176,7 +133,7 @@ export const Online = memo(() => {
           <MdDownloading className="mb-4 text-4xl text-(--accent-color)/50" />
           <span className="text-sm font-semibold">Discover and download music</span>
           <span className="mt-2 max-w-sm text-center text-xs leading-relaxed text-(--text-color)/50">
-            Search JioSaavn for your favourite songs, albums, and artists. Find tracks, preview their details, and add them to your download queue or start playing them instantly.
+            Search {sources[source].label} for your favourite songs, albums, and artists. Find tracks, preview their details, and add them to your download queue or start playing them instantly.
           </span>
         </div>
       )}
