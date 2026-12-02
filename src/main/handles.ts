@@ -3,6 +3,7 @@
 import eˉ from "electron";
 import { api } from "./server";
 import { rpcClient } from "./rpc";
+import { gaana } from "./helpers/gaana";
 import { saavn } from "./helpers/saavn";
 import * as local from "./helpers/local";
 import * as constants from "./constants";
@@ -14,7 +15,7 @@ import { getResourceUsages } from "./helpers/usages";
 import type { API } from "../shared/types";
 import type { AxiosProgressEvent } from "axios";
 
-const sources = { saavn };
+const sources = { saavn, gaana };
 
 export function registerHandles(win: eˉ.BrowserWindow) {
   Object.entries({
@@ -55,7 +56,7 @@ export function registerHandles(win: eˉ.BrowserWindow) {
     setFullscreenMode: (_: eˉ.IpcMainInvokeEvent, ...args) => Promise.resolve(win.setFullScreen(...args)),
     openFolderDialog: async () => (await eˉ.dialog.showOpenDialog({ properties: ["openDirectory"] })).filePaths?.[0] || null,
 
-    search: (_: eˉ.IpcMainInvokeEvent, source, query) => sources[source].search(query),
+    search: (_: eˉ.IpcMainInvokeEvent, source, query) => sources[source].search(query).catch(() => []),
 
     setActivity: (_: eˉ.IpcMainInvokeEvent, ...args) => {
       if (args[0] === null) return rpcClient.clearActivity().catch(() => {});

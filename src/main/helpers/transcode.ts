@@ -2,6 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { gaana } from "./gaana";
 import { saavn } from "./saavn";
 import { once } from "node:events";
 import { spawn } from "child_process";
@@ -16,9 +17,10 @@ let child: ChildProcessByStdio<null, null, null> | undefined;
 export async function transcode(input: string) {
   if (child && !child.killed) child.kill("SIGKILL");
 
-  const [, source, id] = /^(saavn|gaana):(.+)$/.exec(input) ?? [];
+  const [, source, slug] = /^(saavn|gaana):(.+)$/.exec(input) ?? [];
 
-  if (source === "saavn") return await saavn.getPlayable(id!).catch(() => "");
+  if (source === "saavn") return await saavn.getPlayable(slug!).catch(() => "");
+  if (source === "gaana") return await gaana.getPlayable(slug!).catch(() => "");
 
   const out = path.resolve(directories.temp, `${randomUUID()}.wav`);
   const format = (settings.get("pcmFormat") || "pcm_s16le") as string;

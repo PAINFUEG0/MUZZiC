@@ -1,44 +1,57 @@
 /** @format */
 
 import { playerMethods } from "../stores";
-import { Track } from "../../shared/types";
+import { IoWarning } from "react-icons/io5";
 import { MdDownloading } from "react-icons/md";
 import { useBlurMask } from "../hooks/useBlurMask";
 import { LuInfo, LuLoaderCircle } from "react-icons/lu";
 import { useVirtualList } from "../hooks/useVirtualList";
 import { BiAddToQueue, BiDownload } from "react-icons/bi";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Track as TrackComponent } from "../components/utils/Track";
-import { TbSearch } from "react-icons/tb";
-import { IoWarning } from "react-icons/io5";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+
+import type { Source, Track } from "../../shared/types";
 
 const sources = {
-  saavn: { label: "JioSaavn", identifier: "saavn" },
-} as const;
+  gaana: {
+    label: "Gaana",
+    icon: "https://static.vecteezy.com/system/resources/previews/075/195/385/large_2x/gaana-logo-rounded-glossy-icon-with-transparent-background-free-png.png",
+  },
+  saavn: {
+    label: "Jio Saavn",
+    icon: "https://static.vecteezy.com/system/resources/previews/073/494/851/non_2x/jiosaavn-logo-rounded-glossy-icon-with-transparent-background-free-png.png",
+  },
+} as Record<Source, { label: string; icon: string }>;
 
 export const Online = memo(() => {
   const [methods] = playerMethods.use();
   const [query, setQuery] = useState("");
+  const [show, setShow] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Track[] | null>(null);
-  const [source, setSource] = useState<keyof typeof sources>("saavn");
+  const [source, setSource] = useState((localStorage.getItem("source") || "saavn") as Source);
 
   useBlurMask(scrollRef);
 
   useEffect(() => {
     if (!query.trim()) return setResults(null);
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setResults([]);
       setSearching(true);
-      setResults(await window.api.search(sources[source].identifier, query).catch(() => []));
+      const res = await window.api.search(source, query);
+      if (cancelled) return;
       setSearching(false);
+      setResults(res);
     }, 250);
 
-    return () => clearTimeout(timer);
-  }, [query.trim()]);
+    return () => ((cancelled = true), clearTimeout(timer));
+  }, [query.trim(), source]);
+
+  useEffect(() => localStorage.setItem("source", source), [source]);
 
   useEffect(() => void virtualizer.scrollToOffset(0, { behavior: "smooth" }), [results]);
 
@@ -77,7 +90,7 @@ export const Online = memo(() => {
           <div className="font-medium">Downloader</div>
         </div>
 
-        <div className="flex h-fit w-full items-center justify-center">
+        <div className="relative flex h-fit w-full items-center justify-center">
           <div className="relative">
             <input
               ref={ref}
@@ -98,15 +111,39 @@ export const Online = memo(() => {
           </div>
 
           <button
+            disabled={searching}
             children={
               searching ? (
                 <LuLoaderCircle className="animate-spin text-xl text-(--accent-color) transition-all" />
               ) : (
-                <TbSearch className="text-xl text-(--accent-color) transition-all group-active:scale-90" />
+                <div className="aspect-square h-4.5 w-4.5 scale-120 overflow-hidden rounded-full transition-all group-active:scale-110">
+                  <img src={sources[source].icon} className="scale-120 object-cover" />
+                </div>
               )
             }
-            className="group flex h-full w-fit cursor-pointer items-center rounded-r-md border-2 border-(--border-color)/20 bg-(--accent-color)/20 px-3 py-1 backdrop-blur-lg"
+            onClick={() => setShow(!show)}
+            className="group flex h-8 w-fit cursor-pointer items-center rounded-r-md border-2 border-(--border-color)/20 bg-(--accent-color)/20 px-3 py-1 backdrop-blur-lg"
           />
+
+          {show && (
+            <div className="absolute top-9 right-0 z-500 flex max-h-[15.75dvh] w-50 scrollbar-none flex-col overflow-y-auto rounded-md border-2 border-(--border-color)/20 backdrop-blur-xl">
+              {Object.entries(sources).map(([source, { label, icon }], i, arr) => (
+                <div
+                  key={label}
+                  onClick={() => (setSource(source as Source), setShow(false))}
+                  className={
+                    "flex w-full cursor-pointer items-center gap-1.5 border-(--border-color)/20 bg-(--hover-color)/5 px-2 py-0.5 text-xs hover:bg-(--hover-color)/20 " +
+                    (i === arr.length - 1 ? "" : "border-b")
+                  }
+                >
+                  <div className="aspect-square h-3 w-3 scale-120 overflow-hidden rounded-full">
+                    <img src={icon} className="scale-120 object-cover" />
+                  </div>
+                  <div>{label}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

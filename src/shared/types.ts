@@ -5,7 +5,7 @@ type UsageComponents = { gpu: number; tab: number; browser: number; utility: num
 
 export type MessagePayload = Prettify<{ type: "MESSAGE"; data: string } | { type: "PROGRESS"; current: number; total: number; data: string }>;
 
-export type Source = "saavn";
+export type Source = "saavn" | "gaana";
 export type Track = BaseTrack & DirNode["files"][number];
 export type File = { path: string; name: string; id: string };
 export type Tree = { name: string; path: string; files: Track[]; dirs: Tree[] };
