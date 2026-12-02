@@ -19,8 +19,10 @@ export async function transcode(input: string) {
 
   const [, source, slug] = /^(saavn|gaana):(.+)$/.exec(input) ?? [];
 
-  if (source === "saavn") return await saavn.getPlayable(slug!).catch(() => "");
-  if (source === "gaana") return await gaana.getPlayable(slug!).catch(() => "");
+  if (source === "saavn") input = await saavn.getPlayable(slug!).catch(() => "");
+  if (source === "gaana") input = await gaana.getPlayable(slug!).catch(() => "");
+
+  if (!input) return;
 
   const out = path.resolve(directories.temp, `${randomUUID()}.wav`);
   const format = (settings.get("pcmFormat") || "pcm_s16le") as string;
