@@ -164,7 +164,11 @@ export default function Player() {
     audioRef.current!.src = "";
     if (!state.current?.path) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: state.current.title, album: state.current.album, artist: state.current.artists.join(", "), artwork: [{ src: state.current.thumb }] });
-    window.api.transcode(state.current.path).then((res) => void (res && ((audioRef.current!.src = res), audioRef.current!.play())));
+    window.api.transcode(state.current.path).then((res) => {
+      if (!res) return alert("Playback failed ! Something went wrong !!!");
+      audioRef.current!.src = res;
+      audioRef.current!.play();
+    });
   }, [state.current?.path]);
 
   useEffect(() => setAnalyzer({ left: analyserLeft.current!, right: analyserRight.current!, overall: analyserOverall.current! }), []);
