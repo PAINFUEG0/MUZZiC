@@ -72,7 +72,19 @@ export function registerHandles(win: eˉ.BrowserWindow) {
             assets: { large_text: args[0]?.artist || "contact@painfuego.xyz", large_image: args[0]?.thumbnail || "https://i.pinimg.com/originals/ce/7b/b3/ce7bb36866f38c1bf71352b6c32ecbb5.gif" },
             buttons: [
               { label: "𝅘𝅥𝅯  Get the app", url: "https://github.com/PAINFUEG0/MUZZIC/releases/latest" },
-              ...(args[0]?.title ? [{ label: "𝅘𝅥𝅯  Get the song", url: "https://youtube.com/results?search_query=" + encodeURIComponent(args[0].title + " by " + args[0].artist) }] : []),
+              ...(args[0]?.title
+                ? [
+                    {
+                      label: "𝅘𝅥𝅯  Get the song",
+                      url:
+                        `https://song-aggregator.vercel.app/song` +
+                        `?title=${encodeURIComponent(args[0].title)}` +
+                        `&duration=${encodeURIComponent(Math.round((args[0].end - args[0].start) / 1000))}` +
+                        (args[0].album.slice(8) !== "Unknown" ? `&album=${encodeURIComponent(args[0].album.slice(8))}` : "") +
+                        (args[0].artist.slice(11) !== "Unknown" ? `&artist=${encodeURIComponent(args[0].artist.slice(11))}` : ""),
+                    },
+                  ]
+                : []),
             ],
           },
         })
