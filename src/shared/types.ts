@@ -59,8 +59,8 @@ export type API = {
   deleteMeta: <T extends string | string[], R extends boolean>(K: T) => Promise<T extends string ? R : R[]>;
 
   scan: (dir: string) => Promise<DirNode>;
-  transcode: (input: string) => Promise<string>;
   deleteThumbnails: (ids: string[]) => Promise<void>;
+  transcode: (input: string) => Promise<{ success: boolean; data: string }>;
   extractAndSaveMetadata: (flat: File[]) => Promise<{ key: string; value: BaseTrack }[]>;
 
   close: () => Promise<void>;

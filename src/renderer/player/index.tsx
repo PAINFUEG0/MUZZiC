@@ -5,8 +5,9 @@ export * from "../stores/player";
 import { EqNodes } from "./equalizer";
 import { CrossFeed } from "./crossfeed";
 import { Track } from "../../shared/types";
-import { useCallback, useEffect, useRef } from "react";
+import { Modal } from "../components/utils/Modal";
 import { dbToGain, safeAwait } from "../../shared/helpers";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { crossfeedSettings, equalizerSettings, sleepTimer, volumeSettings } from "../stores";
 import { playerMethods, playerQueue, playerIndex, playerState, playerProgress, analyzersNodes } from "./index";
 
@@ -25,6 +26,8 @@ export default function Player() {
   const [, setAnalyzer] = analyzersNodes.use();
   const [sleepTime, setSleepTime] = sleepTimer.use();
   const [progress, setProgress] = playerProgress.use();
+
+  const [error, setError] = useState("");
 
   const LG = useRef<GainNode | null>(null);
   const RG = useRef<GainNode | null>(null);
@@ -161,14 +164,17 @@ export default function Player() {
   }, []);
 
   useEffect(() => {
-    audioRef.current!.src = "";
-    if (!state.current?.path) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: state.current.title, album: state.current.album, artist: state.current.artists.join(", "), artwork: [{ src: state.current.thumb }] });
-    window.api.transcode(state.current.path).then((res) => {
-      if (!res) return alert("Playback failed ! Something went wrong !!!");
-      audioRef.current!.src = res;
-      audioRef.current!.play();
-    });
+    (async () => {
+      audioRef.current!.src = "";
+      if (!state.current?.path) return;
+      // prettier-ignore
+      const artworkUrl = URL.createObjectURL(await fetch(state.current.thumb).catch(() => fetch("./logo.png")).then(r => r.blob()));
+      navigator.mediaSession.metadata = new MediaMetadata({ title: state.current.title, album: state.current.album, artist: state.current.artists.join(", "), artwork: [{ src: artworkUrl }] });
+      const res = await window.api.transcode(state.current.path);
+      if (!res.success) return setError(res.data);
+      audioRef.current!.src = res.data;
+      await audioRef.current!.play();
+    })();
   }, [state.current?.path]);
 
   useEffect(() => setAnalyzer({ left: analyserLeft.current!, right: analyserRight.current!, overall: analyserOverall.current! }), []);
@@ -190,5 +196,23 @@ export default function Player() {
     }, 2500);
   }, []);
 
-  return <audio ref={audioRef} crossOrigin="anonymous" id="audio" />;
+  return (
+    <>
+      <audio ref={audioRef} crossOrigin="anonymous" id="audio" />
+      <Modal open={!!error} setOpen={() => setError("")} className="z-100 bg-(--hover-color)/45 text-(--text-color)">
+        <div className="flex h-full w-full flex-col gap-2">
+          <div className="mt-1 mb-2 text-sm font-bold">Playback failed ! Something went wrong !!!</div>
+          <div className="text-xs">{error}</div>
+
+          <div className="mt-2 flex flex-row items-end justify-end">
+            <button
+              children="Close and play next"
+              onClick={() => (setError(""), skip())}
+              className="flex h-fit w-fit cursor-pointer flex-row items-center justify-center gap-1 rounded-sm border-2 border-[#00ff4088] bg-[#00ff402f] px-2 pt-0.5 pb-1 text-xs text-nowrap backdrop-blur-2xl transition-all duration-100 active:scale-95"
+            />
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
 }

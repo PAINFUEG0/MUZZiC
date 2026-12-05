@@ -7,34 +7,44 @@ import { saavn } from "./saavn";
 import { once } from "node:events";
 import { spawn } from "child_process";
 import { settings } from "../database";
+import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
 import { directories, bin } from "../constants";
-import { ChildProcessByStdio } from "node:child_process";
+import { ChildProcess, ChildProcessByStdio } from "node:child_process";
 
 let transcoded: string[] = [];
-let child: ChildProcessByStdio<null, null, null> | undefined;
+let child: ChildProcessByStdio<null, null, Readable> | undefined;
+
+const manuallyKilled = new WeakSet<ChildProcess>();
+
+const sources = { saavn, gaana };
 
 export async function transcode(input: string) {
-  if (child && !child.killed) child.kill("SIGKILL");
+  child && !child.killed && (manuallyKilled.add(child), child.kill("SIGKILL"));
 
   const [, source, slug] = /^(saavn|gaana):(.+)$/.exec(input) ?? [];
 
-  if (source === "saavn") return await saavn.getPlayable(slug!).catch(() => "");
-  if (source === "gaana") return await gaana.getPlayable(slug!).catch(() => "");
+  if (source && source in sources)
+    return await sources[source as keyof typeof sources]
+      .getPlayable(slug!)
+      .then((r) => ({ success: true, data: r }))
+      .catch((e) => ({ success: false, data: e.message }));
 
   const out = path.resolve(directories.temp, `${randomUUID()}.wav`);
   const format = (settings.get("pcmFormat") || "pcm_s16le") as string;
 
   transcoded.push(out);
 
-  const args = ["-i", input, "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", "-c:a", format, out];
-  const proc = spawn(bin.ffmpeg.path, args, { stdio: ["ignore", "ignore", "ignore"] });
+  let err = "";
+  const args = ["-hide_banner", "-loglevel", "error", "-i", input, "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", "-c:a", format, out];
+  const proc = spawn(bin.ffmpeg.path, args, { stdio: ["ignore", "ignore", "pipe"] });
+  proc.stderr.on("data", (chunk) => (err += chunk));
   child = proc;
 
-  const result = await Promise.race([once(proc, "close").then(() => proc.exitCode), once(proc, "error").then(() => "X")]);
+  const result = await Promise.race([once(proc, "close").then(() => (manuallyKilled.has(proc) ? 0 : proc.exitCode)), once(proc, "error").then(() => (manuallyKilled.has(proc) ? 0 : "X"))]);
 
-  if (result !== 0) return "";
-  return "file:///" + encodeURIComponent(out.replace(/\\/g, "/")).replace(/%2F/g, "/");
+  if (result !== 0) return { success: false, data: err };
+  return { success: true, data: "file:///" + encodeURIComponent(out.replace(/\\/g, "/")).replace(/%2F/g, "/") };
 }
 
 setInterval(async () => {
